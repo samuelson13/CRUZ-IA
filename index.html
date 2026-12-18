@@ -1,0 +1,2487 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<!-- [HTML2EXE Studio v2.0 - Blindagem Automática de Scripts] -->
+<script>
+(function() {
+
+  // 1. Supressão silenciosa de popups de erro de script não críticos no Windows/HTA
+  window.onerror = function(msg, url, line) {
+    if (window.console && console.warn) console.warn('[Desktop Runtime Guard]', msg, 'Linha:', line);
+    return true;
+  };
+  window.addEventListener('unhandledrejection', function(e) {
+    if (window.console && console.warn) console.warn('[Promise Guard]', e.reason);
+    e.preventDefault();
+  });
+
+  // 2. Proteção contra conflito entre Node.js (NW.js) e scripts CDN (Tailwind/Lucide)
+  if (typeof window.require === 'function' && !window.__nodeRequire) {
+    window.__nodeRequire = window.require;
+    try { window.require = undefined; } catch (e) {}
+  }
+  if (typeof window.module !== 'undefined' && !window.__nodeModule) {
+    window.__nodeModule = window.module;
+    try { window.module = undefined; } catch (e) {}
+  }
+
+  // 3. Fallback seguro para localStorage (evita SecurityError em WebView/HTA restrito)
+  try {
+    var __t = '__storage_test__';
+    window.localStorage.setItem(__t, __t);
+    window.localStorage.removeItem(__t);
+  } catch (e) {
+    var __memStore = {};
+    Object.defineProperty(window, 'localStorage', {
+      value: {
+        getItem: function(k) { return Object.prototype.hasOwnProperty.call(__memStore, k) ? __memStore[k] : null; },
+        setItem: function(k, v) { __memStore[k] = String(v); },
+        removeItem: function(k) { delete __memStore[k]; },
+        clear: function() { __memStore = {}; }
+      }
+    });
+  }
+
+  // 4. Polyfill SHA-256 puro em JS para crypto.subtle (funciona em protocolo file:// sem HTTPS)
+  if (!window.crypto) window.crypto = {};
+  if (!window.crypto.subtle) {
+    function sha256Fallback(ascii) {
+      function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+      var mathPow = Math.pow, maxWord = mathPow(2, 32), i, j, result = '';
+      var words = [], asciiBitLength = ascii.length * 8;
+      var hash = [], k = [], primeCounter = 0, isComposite = {};
+      for (var candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      ascii += '\x80';
+      while (ascii.length % 64 - 56) ascii += '\x00';
+      for (i = 0; i < ascii.length; i++) {
+        j = ascii.charCodeAt(i);
+        words[i >> 2] |= j << ((3 - i) % 4) * 8;
+      }
+      words[words.length] = ((asciiBitLength / maxWord) | 0);
+      words[words.length] = (asciiBitLength);
+      for (j = 0; j < words.length;) {
+        var w = words.slice(j, j += 16), oldHash = hash;
+        hash = hash.slice(0, 8);
+        for (i = 0; i < 64; i++) {
+          var w15 = w[i - 15], w2 = w[i - 2];
+          var a = hash[0], e = hash[4];
+          var temp1 = hash[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i] +
+            (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
+          var temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash = [(temp1 + temp2) | 0].concat(hash);
+          hash[4] = (hash[4] + temp1) | 0;
+          hash.pop();
+        }
+        for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+      var bytes = new Uint8Array(32);
+      for (i = 0; i < 8; i++) {
+        bytes[i * 4] = (hash[i] >>> 24) & 0xff;
+        bytes[i * 4 + 1] = (hash[i] >>> 16) & 0xff;
+        bytes[i * 4 + 2] = (hash[i] >>> 8) & 0xff;
+        bytes[i * 4 + 3] = hash[i] & 0xff;
+      }
+      return bytes.buffer;
+    }
+    window.crypto.subtle = {
+      digest: function(algo, data) {
+        return new Promise(function(resolve) {
+          var str = '';
+          var arr = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer || data);
+          for (var i = 0; i < arr.length; i++) str += String.fromCharCode(arr[i]);
+          resolve(sha256Fallback(str));
+        });
+      }
+    };
+  }
+
+  // 5. Garantia de Clipboard e Window Print em janelas Desktop
+  if (!navigator.clipboard) {
+    navigator.clipboard = {
+      writeText: function(text) {
+        return new Promise(function(resolve, reject) {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            resolve();
+          } catch (err) { reject(err); }
+        });
+      }
+    };
+  }
+})();
+</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRUZ — Assistente Dev</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --sidebar: #070b14;
+      --card: #151f32;
+      --bar: #121c2e;
+      --adv: #101827;
+      --hover: #131c2e;
+      --active: #102542;
+      --code-bg: #060a12;
+      --code-header: #131d30;
+      --code-text: #e2e8f0;
+      --border: #26354d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --accent-text: #06101d;
+      --user-bg: #0284c7;
+      --user-text: #ffffff;
+      --inline-text: #7dd3fc;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --err-bg: #7f1d1d;
+      --err-text: #fecaca;
+    }
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --sidebar: #e2e8f0;
+      --card: #ffffff;
+      --bar: #f8fafc;
+      --adv: #f1f5f9;
+      --hover: #cbd5e1;
+      --active: #dbeafe;
+      --code-bg: #0f172a;
+      --code-header: #1e293b;
+      --code-text: #e2e8f0;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-dark: #0369a1;
+      --accent-text: #ffffff;
+      --user-bg: #0284c7;
+      --user-text: #ffffff;
+      --inline-text: #0369a1;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    body.drag-over::after {
+      content: "Solte o arquivo ou imagem para anexar ao CRUZ";
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 17, 32, 0.9);
+      border: 3px dashed var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--accent);
+      z-index: 999;
+      pointer-events: none;
+    }
+
+    /* Barra lateral */
+    #sidebar {
+      width: 270px;
+      min-width: 270px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      transition: margin-left 0.18s ease;
+    }
+    #sidebar.oculta { margin-left: -270px; }
+
+    .sidebar-topo {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand-nome {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 1.8px;
+      color: var(--accent);
+    }
+    .brand-tag {
+      font-size: 10px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    #btnNovaConversa {
+      width: 100%;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    #buscaConversas {
+      width: 100%;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 12.5px;
+    }
+    #listaConversas {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sidebar-backup {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+    }
+    .sidebar-backup button {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+    .atalhos-dica {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .atalhos-dica kbd {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-size: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text);
+    }
+    .item-conversa {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .item-conversa:hover { background: var(--hover); color: var(--text); }
+    .item-conversa.ativa {
+      background: var(--active);
+      border-color: var(--accent-dark);
+      color: var(--text);
+    }
+    .titulo-conversa {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .acoes-conversa { display: flex; gap: 2px; opacity: 0.7; }
+    .item-conversa:hover .acoes-conversa,
+    .item-conversa.ativa .acoes-conversa { opacity: 1; }
+    .btn-icone {
+      background: transparent;
+      color: var(--muted);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .btn-icone:hover { background: rgba(128,128,128,0.18); color: var(--text); }
+    .btn-icone.del:hover { color: var(--danger); }
+
+    /* Área principal */
+    #mainArea {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100vh;
+    }
+    header {
+      padding: 9px 14px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    header input[type="text"],
+    header input[type="password"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+    }
+    #apiKey { flex: 1; min-width: 150px; }
+    .modelo-grupo {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    #modelo { width: 190px; }
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+    .status-dot.ok { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+    .status-dot.err { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+    .status-dot.load { background: var(--warn); }
+
+    button {
+      background: var(--accent);
+      color: var(--accent-text);
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    button.sec {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    button.sec:hover { color: var(--text); border-color: var(--muted); }
+    button.danger {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid var(--danger);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    #configAvancada {
+      display: none;
+      padding: 10px 14px;
+      background: var(--adv);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      flex-direction: column;
+    }
+    #configAvancada.aberta { display: flex; }
+    #systemPrompt {
+      width: 100%;
+      height: 58px;
+      resize: vertical;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    .linha-avancada {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .linha-avancada label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .linha-avancada input[type="range"] { width: 110px; accent-color: var(--accent); }
+    .linha-avancada input[type="number"] {
+      width: 58px;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 6px;
+      font-size: 12px;
+    }
+
+    #modosBar {
+      padding: 7px 14px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .grupo-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    #modosBar span { font-size: 12px; color: var(--muted); margin-right: 2px; }
+    .modo-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .modo-btn.ativo {
+      background: var(--accent-dark);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn-fav-destaque {
+      background: transparent;
+      color: var(--warn);
+      border: 1px solid var(--warn);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .btn-fav-destaque:hover {
+      background: rgba(245, 158, 11, 0.14);
+    }
+
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .vazio-hint {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 460px;
+      line-height: 1.6;
+    }
+    .vazio-hint strong { color: var(--accent); font-size: 18px; letter-spacing: 1px; }
+
+    .msg-grupo {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 86%;
+    }
+    .msg-grupo.user { align-self: flex-end; align-items: flex-end; }
+    .msg-grupo.model { align-self: flex-start; align-items: flex-start; }
+    .msg-grupo.erro { align-self: center; align-items: center; }
+
+    .msg {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.55;
+      word-wrap: break-word;
+    }
+    .user .msg {
+      background: var(--user-bg);
+      color: var(--user-text);
+      white-space: pre-wrap;
+    }
+    .model .msg {
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .erro .msg {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid var(--danger);
+      white-space: pre-wrap;
+    }
+    .msg-img-lista {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .msg-img-thumb {
+      max-width: 200px;
+      max-height: 140px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.25);
+      object-fit: cover;
+    }
+
+    .msg-acoes {
+      display: flex;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .msg-grupo:hover .msg-acoes,
+    .msg-grupo:focus-within .msg-acoes { opacity: 1; }
+    .btn-acao-msg {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      border-radius: 5px;
+    }
+    .btn-acao-msg:hover { color: var(--text); border-color: var(--muted); }
+
+    .edit-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 280px;
+      width: 100%;
+    }
+    .edit-textarea {
+      width: 100%;
+      min-height: 82px;
+      resize: vertical;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    .edit-acoes { display: flex; gap: 6px; justify-content: flex-end; }
+
+    .texto-comum { white-space: pre-wrap; margin: 0 0 8px 0; }
+    .texto-comum:last-child { margin-bottom: 0; }
+    .inline-code {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      color: var(--inline-text);
+    }
+
+    .code-wrapper {
+      margin: 8px 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--code-bg);
+    }
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 10px;
+      background: var(--code-header);
+      border-bottom: 1px solid #334155;
+      font-size: 11px;
+      color: #94a3b8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      gap: 8px;
+    }
+    .code-acoes {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .code-btn {
+      background: transparent;
+      color: #f1f5f9;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .code-btn:hover { background: rgba(255,255,255,0.08); }
+    .code-btn.preview { color: #38bdf8; border-color: #0284c7; }
+    .code-btn.copiado { color: var(--ok); border-color: var(--ok); }
+    .code-wrapper pre {
+      margin: 0;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--code-text);
+    }
+
+    #anexosBar {
+      display: none;
+      padding: 6px 14px 0 14px;
+      background: var(--card);
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    #anexosBar.visivel { display: flex; }
+    .chip-anexo {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .chip-img {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px 6px 3px 3px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .chip-img img {
+      width: 34px;
+      height: 34px;
+      border-radius: 5px;
+      object-fit: cover;
+    }
+    .chip-anexo button,
+    .chip-img button {
+      background: transparent;
+      color: var(--muted);
+      padding: 0 2px;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .chip-anexo button:hover,
+    .chip-img button:hover { color: var(--danger); }
+
+    footer {
+      padding: 10px 14px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    #entrada {
+      flex: 1;
+      min-height: 50px;
+      max-height: 180px;
+      resize: vertical;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    .btn-mic {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      font-size: 16px;
+      line-height: 1;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn-mic:hover { color: var(--text); border-color: var(--muted); }
+    .btn-mic.ouvindo {
+      background: rgba(239, 68, 68, 0.18);
+      color: var(--danger);
+      border-color: var(--danger);
+      animation: pulsoMic 1.1s infinite;
+    }
+    @keyframes pulsoMic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+    .hidden-input { display: none; }
+
+    /* Modais */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      z-index: 500;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.aberto { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 640px;
+      max-height: 85vh;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .modal-card.preview-card {
+      max-width: 96vw;
+      width: 1100px;
+      height: 88vh;
+      max-height: 88vh;
+    }
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .modal-header h3 {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    #previewIframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #ffffff;
+    }
+    .prompt-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .prompt-form input,
+    .prompt-form textarea {
+      width: 100%;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .prompt-form textarea { min-height: 70px; resize: vertical; }
+    .prompt-form-acoes { display: flex; gap: 8px; justify-content: flex-end; }
+    .lista-prompts {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .prompt-item {
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .prompt-item-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .prompt-item-titulo {
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--accent);
+    }
+    .prompt-item-texto {
+      font-size: 12.5px;
+      color: var(--muted);
+      white-space: pre-wrap;
+      line-height: 1.45;
+      margin: 0;
+    }
+    .prompt-item-acoes { display: flex; gap: 6px; }
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="sidebar-topo">
+      <div class="brand">
+        <span class="brand-nome">CRUZ</span>
+        <span class="brand-tag">Dev AI</span>
+      </div>
+      <button id="btnNovaConversa" title="Atalho: Alt+N ou Ctrl+N">+ Nova conversa</button>
+      <input type="text" id="buscaConversas" placeholder="Buscar... (Ctrl+K)" />
+    </div>
+    <div id="listaConversas"></div>
+    <div class="sidebar-backup">
+      <button id="btnBackupGeral" class="sec" title="Exportar tudo (conversas, prompts e config, sem API Key)">Backup</button>
+      <button id="btnRestaurarGeral" class="sec" title="Restaurar backup geral em JSON">Restaurar</button>
+      <input type="file" id="inputRestaurarGeral" class="hidden-input" accept=".json" />
+    </div>
+    <div class="atalhos-dica">
+      <kbd>Ctrl+K</kbd> Buscar &nbsp;·&nbsp; <kbd>Alt+N</kbd> Nova<br />
+      <kbd>Ctrl+P</kbd> Prompts &nbsp;·&nbsp; <kbd>Ctrl+M</kbd> Voz<br />
+      <kbd>Ctrl+B</kbd> Menu &nbsp;·&nbsp; <kbd>Ctrl+J</kbd> Tema<br />
+      <kbd>Ctrl+V</kbd> Print &nbsp;·&nbsp; <kbd>Esc</kbd> Parar/Fechar
+    </div>
+  </aside>
+
+  <div id="mainArea">
+    <header>
+      <button id="btnToggleSidebar" class="sec" title="Mostrar/ocultar barra lateral (Ctrl+B)">☰</button>
+      <span id="statusDot" class="status-dot" title="Status da API"></span>
+      <input type="password" id="apiKey" placeholder="Cole sua API Key do Google AI Studio" />
+      <div class="modelo-grupo">
+        <input type="text" id="modelo" list="listaModelos" placeholder="ID do modelo (ex.: gemini-2.5-flash)" />
+        <datalist id="listaModelos">
+          <option value="gemini-2.5-flash"></option>
+          <option value="gemini-2.0-flash"></option>
+          <option value="gemini-2.5-pro"></option>
+        </datalist>
+        <button id="btnListarModelos" class="sec" title="Carregar modelos disponíveis da sua conta">↻</button>
+      </div>
+      <button id="salvarCfg">Salvar</button>
+      <button id="btnTestarApi" class="sec">Testar API</button>
+      <button id="btnTema" class="sec" title="Alternar tema claro/escuro (Ctrl+J)">☀</button>
+      <button id="btnToggleAvancado" class="sec" title="Prompt e parâmetros">⚙</button>
+    </header>
+
+    <div id="configAvancada">
+      <textarea id="systemPrompt">Você é o CRUZ, um engenheiro de software sênior focado em Python e HTML/CSS/JS em arquivo único. Responda em português do Brasil, de forma direta, técnica e prática. Sempre coloque trechos de código dentro de blocos markdown (```linguagem ... ```).</textarea>
+      <div class="linha-avancada">
+        <label>
+          Temperatura: <strong id="tempValor">0.3</strong>
+          <input type="range" id="temperatura" min="0" max="1" step="0.1" value="0.3" />
+        </label>
+        <label>
+          Janela de contexto (últimas mensagens):
+          <input type="number" id="maxContexto" min="2" max="100" value="20" />
+        </label>
+        <button id="btnResetPrompt" class="sec">Restaurar prompt padrão do CRUZ</button>
+      </div>
+    </div>
+
+    <div id="modosBar">
+      <div class="grupo-bar">
+        <span>Modo:</span>
+        <button class="modo-btn ativo" data-modo="livre">Chat livre</button>
+        <button class="modo-btn" data-modo="depurar">Depurar Erro</button>
+        <button class="modo-btn" data-modo="refatorar">Refatorar</button>
+        <button class="modo-btn" data-modo="explicar">Explicar</button>
+        <button class="modo-btn" data-modo="otimizar">Otimizar</button>
+        <button id="btnAbrirPrompts" class="btn-fav-destaque" title="Abrir biblioteca de prompts favoritos (Ctrl+P)">★ Prompts</button>
+      </div>
+      <div class="grupo-bar">
+        <button id="btnExportarJson" class="sec" title="Exportar conversa ativa em JSON">.json</button>
+        <button id="btnExportarMd" class="sec" title="Exportar conversa ativa em Markdown">.md</button>
+        <button id="btnImportarJson" class="sec" title="Importar conversa JSON">Importar</button>
+        <input type="file" id="inputImportar" class="hidden-input" accept=".json" />
+      </div>
+    </div>
+
+    <main id="chat"></main>
+
+    <div id="anexosBar"></div>
+
+    <footer>
+      <button id="btnAnexar" class="sec" title="Anexar arquivo de código ou imagem">Anexar</button>
+      <input type="file" id="inputArquivo" class="hidden-input" multiple accept=".py,.html,.htm,.js,.ts,.css,.json,.txt,.md,.sql,.csv,.xml,image/png,image/jpeg,image/webp,image/gif" />
+      <button id="btnMic" class="btn-mic" title="Comando de voz (Ctrl+M ou Alt+M)">🎤</button>
+      <textarea id="entrada" placeholder="Fale com o CRUZ — cole código, erro, Ctrl+V em um print ou digite sua pergunta (Enter envia)..."></textarea>
+      <button id="btnParar" class="danger" style="display:none;">Parar</button>
+      <button id="enviar">Enviar</button>
+    </footer>
+  </div>
+
+  <!-- Modal de Prompts Favoritos -->
+  <div id="modalPrompts" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>★ Prompts Favoritos</h3>
+        <div class="grupo-bar">
+          <button id="btnExportarPrompts" class="sec" title="Fazer backup dos prompts em JSON">Exportar .json</button>
+          <button id="btnImportarPrompts" class="sec" title="Restaurar ou mesclar prompts de um JSON">Importar .json</button>
+          <input type="file" id="inputImportarPrompts" class="hidden-input" accept=".json" />
+          <button id="btnFecharPrompts" class="sec">Fechar (Esc)</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="prompt-form">
+          <input type="text" id="novoPromptTitulo" placeholder="Título curto (ex.: Revisar HTML único)" />
+          <textarea id="novoPromptTexto" placeholder="Texto do comando que será inserido no chat..."></textarea>
+          <div class="prompt-form-acoes">
+            <button id="btnCancelarEdicaoPrompt" class="sec" style="display:none;">Cancelar edição</button>
+            <button id="btnSalvarPrompt">Salvar favorito</button>
+          </div>
+        </div>
+        <div id="listaPrompts" class="lista-prompts"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Preview ao Vivo HTML -->
+  <div id="modalPreview" class="modal-overlay">
+    <div class="modal-card preview-card">
+      <div class="modal-header">
+        <h3>▶ Preview HTML ao vivo</h3>
+        <div class="grupo-bar">
+          <button id="btnBaixarPreview" class="sec">⬇ Baixar .html</button>
+          <button id="btnFecharPreview" class="sec">Fechar (Esc)</button>
+        </div>
+      </div>
+      <iframe id="previewIframe" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+    </div>
+  </div>
+
+  <script>
+    const PROMPT_PADRAO_CRUZ =
+      "Você é o CRUZ, um engenheiro de software sênior focado em Python e HTML/CSS/JS em arquivo único. Responda em português do Brasil, de forma direta, técnica e prática. Sempre coloque trechos de código dentro de blocos markdown (```linguagem ... ```).";
+
+    const PROMPTS_INICIAIS = [
+      {
+        id: "p_html_unico",
+        titulo: "Revisar arquivo único HTML",
+        texto: "Revise o HTML/CSS/JS abaixo garantindo que funcione em arquivo único no navegador (sem dependências externas), aponte bugs reais e entregue o código corrigido."
+      },
+      {
+        id: "p_python_limpo",
+        titulo: "Converter para Python limpo",
+        texto: "Reescreva a lógica abaixo em Python 3 bem estruturado, com funções pequenas, tratamento básico de erros e pronto para rodar localmente."
+      },
+      {
+        id: "p_tratamento_erros",
+        titulo: "Adicionar tratamento de erros",
+        texto: "Analise o código abaixo e adicione tratamento de erros robusto (validação de entrada, mensagens claras e fallback seguro) sem alterar o comportamento principal."
+      },
+      {
+        id: "p_checklist_otim",
+        titulo: "Checklist de otimização",
+        texto: "Faça um checklist objetivo dos pontos que podem ser otimizados neste código (performance, memória, segurança e legibilidade), em ordem de impacto."
+      }
+    ];
+
+    const EXTENSOES_CODIGO = {
+      html: "html", htm: "html",
+      python: "py", py: "py",
+      javascript: "js", js: "js",
+      typescript: "ts", ts: "ts",
+      css: "css",
+      json: "json",
+      sql: "sql",
+      bash: "sh", sh: "sh", shell: "sh",
+      xml: "xml",
+      csv: "csv",
+      markdown: "md", md: "md"
+    };
+
+    // Lista de fallback em ordem de prioridade (edite conforme os modelos da sua conta)
+    const MODELOS_FALLBACK = [
+      "gemini-2.5-flash",
+      "gemini-2.0-flash",
+      "gemini-2.5-pro"
+    ];
+
+    const elSidebar = document.getElementById("sidebar");
+    const elListaConversas = document.getElementById("listaConversas");
+    const elBusca = document.getElementById("buscaConversas");
+    const elKey = document.getElementById("apiKey");
+    const elModelo = document.getElementById("modelo");
+    const elListaModelos = document.getElementById("listaModelos");
+    const elStatusDot = document.getElementById("statusDot");
+    const elBtnTema = document.getElementById("btnTema");
+    const elConfigAv = document.getElementById("configAvancada");
+    const elSys = document.getElementById("systemPrompt");
+    const elTemp = document.getElementById("temperatura");
+    const elTempValor = document.getElementById("tempValor");
+    const elMaxCtx = document.getElementById("maxContexto");
+    const elChat = document.getElementById("chat");
+    const elEntrada = document.getElementById("entrada");
+    const elEnviar = document.getElementById("enviar");
+    const elParar = document.getElementById("btnParar");
+    const elBtnMic = document.getElementById("btnMic");
+    const elAnexosBar = document.getElementById("anexosBar");
+    const elInputArquivo = document.getElementById("inputArquivo");
+    const elInputImportar = document.getElementById("inputImportar");
+    const elInputRestaurar = document.getElementById("inputRestaurarGeral");
+    const botoesModo = document.querySelectorAll(".modo-btn");
+
+    // Modal de prompts
+    const elModalPrompts = document.getElementById("modalPrompts");
+    const elListaPrompts = document.getElementById("listaPrompts");
+    const elPromptTitulo = document.getElementById("novoPromptTitulo");
+    const elPromptTexto = document.getElementById("novoPromptTexto");
+    const elBtnSalvarPrompt = document.getElementById("btnSalvarPrompt");
+    const elBtnCancelPrompt = document.getElementById("btnCancelarEdicaoPrompt");
+    const elInputImportarPrompts = document.getElementById("inputImportarPrompts");
+
+    // Modal de preview HTML
+    const elModalPreview = document.getElementById("modalPreview");
+    const elPreviewIframe = document.getElementById("previewIframe");
+    let htmlPreviewAtual = "";
+
+    const STORAGE_CONVERSAS = "cruz_conversas_v1";
+    const STORAGE_ATIVA = "cruz_conversa_ativa_v1";
+    const STORAGE_TEMA = "cruz_tema_v1";
+    const STORAGE_PROMPTS = "cruz_prompts_v1";
+
+    const MODOS = {
+      livre: {
+        prefixo: "",
+        placeholder: "Fale com o CRUZ — cole código, erro, Ctrl+V em um print ou digite sua pergunta (Enter envia)..."
+      },
+      depurar: {
+        prefixo: "[MODO: DEPURAR ERRO] Identifique primeiro a causa raiz do problema em poucas linhas, depois entregue o código corrigido em bloco markdown e diga o que foi alterado.\n\n",
+        placeholder: "Descreva o erro, cole o traceback ou dê Ctrl+V em um print..."
+      },
+      refatorar: {
+        prefixo: "[MODO: REFATORAR] Melhore a legibilidade e organização do código abaixo mantendo o mesmo comportamento. Liste brevemente as melhorias e entregue o código limpo em bloco markdown.\n\n",
+        placeholder: "Anexe ou cole o código que você quer deixar mais limpo..."
+      },
+      explicar: {
+        prefixo: "[MODO: EXPLICAR PASSO A PASSO] Explique o funcionamento do código abaixo em etapas numeradas, de forma clara e objetiva.\n\n",
+        placeholder: "Anexe ou cole o código ou conceito que você quer entender..."
+      },
+      otimizar: {
+        prefixo: "[MODO: OTIMIZAR PERFORMANCE] Analise gargalos de tempo, memória ou requisições no código abaixo. Sugira otimizações concretas e entregue a versão otimizada em bloco markdown.\n\n",
+        placeholder: "Anexe ou cole o código que você quer deixar mais rápido ou leve..."
+      }
+    };
+
+    let modoAtual = "livre";
+    let conversas = [];
+    let conversaAtivaId = null;
+    let promptsFavoritos = [];
+    let promptEditandoId = null;
+    let anexosPendentes = [];   // arquivos de texto/código
+    let imagensPendentes = [];  // { nome, mimeType, data }
+    let abortControllerAtual = null;
+
+    function normalizarModelo(valor) {
+      return String(valor || "")
+        .trim()
+        .replace(/^['"]+|['"]+$/g, "")
+        .replace(/^models\//i, "")
+        .replace(/\s+/g, "");
+    }
+
+    function obterFilaModelos(modeloPrincipal) {
+      const principal = normalizarModelo(modeloPrincipal);
+      const fila = [];
+      if (principal) fila.push(principal);
+
+      const doDatalist = Array.from(elListaModelos.querySelectorAll("option"))
+        .map((o) => normalizarModelo(o.value))
+        .filter(Boolean);
+
+      for (const m of [...MODELOS_FALLBACK, ...doDatalist]) {
+        if (!fila.includes(m)) fila.push(m);
+      }
+      return fila;
+    }
+
+    function ehErroDeCapacidadeOuDemanda(statusHttp, mensagem) {
+      const msg = String(mensagem || "").toLowerCase();
+      return (
+        statusHttp === 503 ||
+        statusHttp === 429 ||
+        statusHttp === 500 ||
+        msg.includes("high demand") ||
+        msg.includes("overloaded") ||
+        msg.includes("temporarily unavailable") ||
+        msg.includes("try again later") ||
+        msg.includes("quota") ||
+        msg.includes("resource_exhausted")
+      );
+    }
+
+    // --- Preview HTML ao vivo ---
+    function abrirPreviewHtml(codigoHtml) {
+      htmlPreviewAtual = codigoHtml;
+      elPreviewIframe.srcdoc = codigoHtml;
+      elModalPreview.classList.add("aberto");
+    }
+
+    function fecharPreviewHtml() {
+      elModalPreview.classList.remove("aberto");
+      elPreviewIframe.srcdoc = "";
+    }
+
+    document.getElementById("btnFecharPreview").onclick = fecharPreviewHtml;
+    document.getElementById("btnBaixarPreview").onclick = () => {
+      if (htmlPreviewAtual) baixarArquivo("cruz-preview.html", htmlPreviewAtual, "text/html");
+    };
+    elModalPreview.onclick = (e) => {
+      if (e.target === elModalPreview) fecharPreviewHtml();
+    };
+
+    // --- Listar modelos disponíveis pela API Key ---
+    document.getElementById("btnListarModelos").onclick = async () => {
+      const key = elKey.value.trim();
+      if (!key) {
+        definirStatus("err", "Falta API Key");
+        renderizarBolha("Cole sua API Key antes de carregar os modelos disponíveis.", "erro");
+        return;
+      }
+      definirStatus("load", "Buscando modelos...");
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+
+        const lista = (data.models || [])
+          .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+          .map((m) => normalizarModelo(m.name))
+          .filter(Boolean);
+
+        if (!lista.length) throw new Error("Nenhum modelo com suporte a generateContent foi retornado.");
+
+        elListaModelos.innerHTML = "";
+        lista.forEach((nome) => {
+          const opt = document.createElement("option");
+          opt.value = nome;
+          elListaModelos.appendChild(opt);
+        });
+
+        definirStatus("ok", `${lista.length} modelos carregados`);
+        renderizarBolha(`Modelos disponíveis carregados (${lista.length}). Clique no campo do modelo para escolher:\n\n${lista.slice(0, 12).map((n) => "- `" + n + "`").join("\n")}${lista.length > 12 ? "\n- ..." : ""}`, "model");
+      } catch (err) {
+        definirStatus("err", err.message);
+        renderizarBolha(`Erro ao listar modelos: ${err.message}`, "erro");
+      }
+    };
+
+    // --- Leitura em voz alta (TTS - speechSynthesis pt-BR) ---
+    let botaoFalandoAtual = null;
+
+    function pararLeitura() {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      if (botaoFalandoAtual) {
+        botaoFalandoAtual.textContent = "🔊 Ouvir";
+        botaoFalandoAtual = null;
+      }
+    }
+
+    function limparTextoParaFala(texto) {
+      return texto
+        .replace(/```[\s\S]*?```/g, " (código omitido) ")
+        .replace(/`([^`]+)`/g, "$1")
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/\*([^*]+)\*/g, "$1")
+        .replace(/^#{1,6}\s+/gm, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function alternarLeitura(texto, btn) {
+      if (!("speechSynthesis" in window)) {
+        renderizarBolha("Seu navegador não suporta leitura em voz alta (speechSynthesis).", "erro");
+        return;
+      }
+      if (botaoFalandoAtual === btn) {
+        pararLeitura();
+        return;
+      }
+      pararLeitura();
+      const textoLimpo = limparTextoParaFala(texto);
+      if (!textoLimpo) return;
+
+      const fala = new SpeechSynthesisUtterance(textoLimpo);
+      fala.lang = "pt-BR";
+      fala.rate = 1.05;
+
+      const vozes = window.speechSynthesis.getVoices();
+      const vozPtBr = vozes.find((v) => v.lang && v.lang.toLowerCase().startsWith("pt-br"))
+        || vozes.find((v) => v.lang && v.lang.toLowerCase().startsWith("pt"));
+      if (vozPtBr) fala.voice = vozPtBr;
+
+      botaoFalandoAtual = btn;
+      btn.textContent = "⏹ Parar";
+
+      fala.onend = () => { if (botaoFalandoAtual === btn) pararLeitura(); };
+      fala.onerror = () => { if (botaoFalandoAtual === btn) pararLeitura(); };
+
+      window.speechSynthesis.speak(fala);
+    }
+
+    // --- Backup Geral (conversas + prompts + config, sem API Key) ---
+    document.getElementById("btnBackupGeral").onclick = () => {
+      const backup = {
+        app: "CRUZ",
+        versao: 1,
+        exportadoEm: new Date().toISOString(),
+        config: {
+          modelo: normalizarModelo(elModelo.value),
+          systemPrompt: elSys.value.trim(),
+          temperatura: elTemp.value,
+          maxContexto: elMaxCtx.value,
+          tema: localStorage.getItem(STORAGE_TEMA) || "dark"
+        },
+        promptsFavoritos,
+        conversas
+      };
+      const data = new Date().toISOString().slice(0, 10);
+      baixarArquivo(`cruz-backup-completo-${data}.json`, JSON.stringify(backup, null, 2), "application/json");
+    };
+
+    document.getElementById("btnRestaurarGeral").onclick = () => elInputRestaurar.click();
+    elInputRestaurar.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const dados = JSON.parse(await file.text());
+        if (!dados || (!Array.isArray(dados.conversas) && !Array.isArray(dados.promptsFavoritos))) {
+          throw new Error("Arquivo de backup inválido.");
+        }
+        if (dados.config) {
+          if (dados.config.modelo) {
+            elModelo.value = normalizarModelo(dados.config.modelo);
+            localStorage.setItem("dev_ai_modelo", elModelo.value);
+          }
+          if (dados.config.systemPrompt) {
+            elSys.value = dados.config.systemPrompt;
+            localStorage.setItem("cruz_sys_prompt", dados.config.systemPrompt);
+          }
+          if (dados.config.temperatura !== undefined) {
+            elTemp.value = dados.config.temperatura;
+            elTempValor.textContent = elTemp.value;
+            localStorage.setItem("cruz_temp", elTemp.value);
+          }
+          if (dados.config.maxContexto !== undefined) {
+            elMaxCtx.value = dados.config.maxContexto;
+            localStorage.setItem("cruz_max_ctx", elMaxCtx.value);
+          }
+          if (dados.config.tema) aplicarTema(dados.config.tema);
+        }
+        if (Array.isArray(dados.promptsFavoritos)) {
+          promptsFavoritos = dados.promptsFavoritos;
+          salvarPromptsStorage();
+        }
+        if (Array.isArray(dados.conversas) && dados.conversas.length > 0) {
+          conversas = dados.conversas;
+          conversaAtivaId = conversas[0].id;
+          salvarEstado();
+        }
+        renderizarSidebar();
+        renderizarChatAtivo();
+        renderizarBolha("Backup geral restaurado com sucesso (sua API Key local foi preservada).", "model");
+      } catch (err) {
+        renderizarBolha(`Erro ao restaurar backup: ${err.message}`, "erro");
+      } finally {
+        elInputRestaurar.value = "";
+      }
+    };
+
+    // --- Prompts Favoritos ---
+    function carregarPrompts() {
+      try {
+        const salvo = JSON.parse(localStorage.getItem(STORAGE_PROMPTS) || "null");
+        if (Array.isArray(salvo)) {
+          promptsFavoritos = salvo;
+          return;
+        }
+      } catch { /* ignora */ }
+      promptsFavoritos = [...PROMPTS_INICIAIS];
+      localStorage.setItem(STORAGE_PROMPTS, JSON.stringify(promptsFavoritos));
+    }
+
+    function salvarPromptsStorage() {
+      localStorage.setItem(STORAGE_PROMPTS, JSON.stringify(promptsFavoritos));
+    }
+
+    function limparFormPrompt() {
+      promptEditandoId = null;
+      elPromptTitulo.value = "";
+      elPromptTexto.value = "";
+      elBtnSalvarPrompt.textContent = "Salvar favorito";
+      elBtnCancelPrompt.style.display = "none";
+    }
+
+    function renderizarPrompts() {
+      elListaPrompts.innerHTML = "";
+      if (promptsFavoritos.length === 0) {
+        const p = document.createElement("p");
+        p.className = "prompt-item-texto";
+        p.textContent = "Nenhum prompt favorito salvo ainda. Use o formulário acima para criar o primeiro.";
+        elListaPrompts.appendChild(p);
+        return;
+      }
+
+      promptsFavoritos.forEach((pr) => {
+        const card = document.createElement("div");
+        card.className = "prompt-item";
+
+        const topo = document.createElement("div");
+        topo.className = "prompt-item-topo";
+
+        const titulo = document.createElement("span");
+        titulo.className = "prompt-item-titulo";
+        titulo.textContent = pr.titulo;
+
+        const acoes = document.createElement("div");
+        acoes.className = "prompt-item-acoes";
+
+        const btnUsar = document.createElement("button");
+        btnUsar.textContent = "Usar";
+        btnUsar.onclick = () => {
+          const atual = elEntrada.value.trim();
+          elEntrada.value = atual ? `${atual}\n\n${pr.texto}` : pr.texto;
+          fecharModalPrompts();
+          elEntrada.focus();
+          elEntrada.setSelectionRange(elEntrada.value.length, elEntrada.value.length);
+        };
+
+        const btnEditar = document.createElement("button");
+        btnEditar.className = "sec";
+        btnEditar.textContent = "✎";
+        btnEditar.title = "Editar prompt";
+        btnEditar.onclick = () => {
+          promptEditandoId = pr.id;
+          elPromptTitulo.value = pr.titulo;
+          elPromptTexto.value = pr.texto;
+          elBtnSalvarPrompt.textContent = "Atualizar favorito";
+          elBtnCancelPrompt.style.display = "inline-block";
+          elPromptTitulo.focus();
+        };
+
+        const btnDel = document.createElement("button");
+        btnDel.className = "sec";
+        btnDel.textContent = "×";
+        btnDel.title = "Excluir prompt";
+        btnDel.onclick = () => {
+          if (!confirm(`Excluir o prompt "${pr.titulo}"?`)) return;
+          promptsFavoritos = promptsFavoritos.filter((x) => x.id !== pr.id);
+          if (promptEditandoId === pr.id) limparFormPrompt();
+          salvarPromptsStorage();
+          renderizarPrompts();
+        };
+
+        acoes.appendChild(btnUsar);
+        acoes.appendChild(btnEditar);
+        acoes.appendChild(btnDel);
+        topo.appendChild(titulo);
+        topo.appendChild(acoes);
+
+        const desc = document.createElement("p");
+        desc.className = "prompt-item-texto";
+        desc.textContent = pr.texto;
+
+        card.appendChild(topo);
+        card.appendChild(desc);
+        elListaPrompts.appendChild(card);
+      });
+    }
+
+    function abrirModalPrompts() {
+      renderizarPrompts();
+      elModalPrompts.classList.add("aberto");
+      elPromptTitulo.focus();
+    }
+
+    function fecharModalPrompts() {
+      elModalPrompts.classList.remove("aberto");
+      limparFormPrompt();
+    }
+
+    document.getElementById("btnAbrirPrompts").onclick = abrirModalPrompts;
+    document.getElementById("btnFecharPrompts").onclick = fecharModalPrompts;
+    elModalPrompts.onclick = (e) => {
+      if (e.target === elModalPrompts) fecharModalPrompts();
+    };
+    elBtnCancelPrompt.onclick = limparFormPrompt;
+    elBtnSalvarPrompt.onclick = () => {
+      const titulo = elPromptTitulo.value.trim();
+      const texto = elPromptTexto.value.trim();
+      if (!titulo || !texto) return;
+
+      if (promptEditandoId) {
+        const alvo = promptsFavoritos.find((p) => p.id === promptEditandoId);
+        if (alvo) {
+          alvo.titulo = titulo;
+          alvo.texto = texto;
+        }
+      } else {
+        promptsFavoritos.unshift({
+          id: "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          titulo,
+          texto
+        });
+      }
+      salvarPromptsStorage();
+      limparFormPrompt();
+      renderizarPrompts();
+    };
+
+    document.getElementById("btnExportarPrompts").onclick = () => {
+      if (!promptsFavoritos.length) {
+        renderizarBolha("Nenhum prompt favorito para exportar.", "erro");
+        return;
+      }
+      const data = new Date().toISOString().slice(0, 10);
+      baixarArquivo(`cruz-prompts-${data}.json`, JSON.stringify(promptsFavoritos, null, 2), "application/json");
+    };
+
+    document.getElementById("btnImportarPrompts").onclick = () => elInputImportarPrompts.click();
+    elInputImportarPrompts.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const dados = JSON.parse(await file.text());
+        if (!Array.isArray(dados)) throw new Error("O arquivo JSON precisa conter uma lista de prompts.");
+        const validos = dados.filter(
+          (p) => p && typeof p.titulo === "string" && typeof p.texto === "string" && p.titulo.trim() && p.texto.trim()
+        );
+        if (!validos.length) throw new Error("Nenhum prompt válido (com 'titulo' e 'texto') encontrado.");
+        let adicionados = 0;
+        validos.forEach((item) => {
+          const titulo = item.titulo.trim();
+          const texto = item.texto.trim();
+          const jaExiste = promptsFavoritos.some(
+            (atual) => atual.titulo.toLowerCase() === titulo.toLowerCase() && atual.texto === texto
+          );
+          if (!jaExiste) {
+            promptsFavoritos.unshift({
+              id: "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+              titulo,
+              texto
+            });
+            adicionados++;
+          }
+        });
+        salvarPromptsStorage();
+        renderizarPrompts();
+        renderizarBolha(`Importação concluída: ${adicionados} prompt(s) novo(s) adicionado(s) (${validos.length - adicionados} já existente(s)).`, "model");
+      } catch (err) {
+        renderizarBolha(`Erro ao importar prompts: ${err.message}`, "erro");
+      } finally {
+        elInputImportarPrompts.value = "";
+      }
+    };
+
+    // --- Tema ---
+    function aplicarTema(tema) {
+      const claro = tema === "light";
+      document.documentElement.setAttribute("data-theme", claro ? "light" : "dark");
+      elBtnTema.textContent = claro ? "☾" : "☀";
+      elBtnTema.title = claro ? "Ativar tema escuro (Ctrl+J)" : "Ativar tema claro (Ctrl+J)";
+      localStorage.setItem(STORAGE_TEMA, claro ? "light" : "dark");
+    }
+    function alternarTema() {
+      const atual = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      aplicarTema(atual === "light" ? "dark" : "light");
+    }
+    elBtnTema.onclick = alternarTema;
+
+    function gerarId() {
+      return "cruz_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+    }
+
+    function definirStatus(tipo, dica) {
+      elStatusDot.className = "status-dot" + (tipo ? " " + tipo : "");
+      elStatusDot.title = dica || "Status da API";
+    }
+
+    function salvarEstado() {
+      try {
+        localStorage.setItem(STORAGE_CONVERSAS, JSON.stringify(conversas));
+        if (conversaAtivaId) localStorage.setItem(STORAGE_ATIVA, conversaAtivaId);
+      } catch (e) {
+        console.warn("Aviso localStorage:", e);
+      }
+    }
+
+    function obterConversaAtiva() {
+      return conversas.find((c) => c.id === conversaAtivaId) || null;
+    }
+
+    function criarNovaConversa(titulo = "Nova conversa", mensagens = []) {
+      pararLeitura();
+      const nova = { id: gerarId(), titulo, atualizadoEm: Date.now(), mensagens };
+      conversas.unshift(nova);
+      conversaAtivaId = nova.id;
+      salvarEstado();
+      renderizarSidebar();
+      renderizarChatAtivo();
+      elEntrada.focus();
+      return nova;
+    }
+
+    function extrairTextoDeParts(parts) {
+      return (parts || []).filter((p) => typeof p.text === "string").map((p) => p.text).join("\n");
+    }
+
+    function inicializarDados() {
+      aplicarTema(localStorage.getItem(STORAGE_TEMA) || "dark");
+      carregarPrompts();
+      elKey.value = localStorage.getItem("dev_ai_key") || "";
+      elModelo.value = normalizarModelo(localStorage.getItem("dev_ai_modelo") || "");
+      elSys.value = localStorage.getItem("cruz_sys_prompt") || localStorage.getItem("dev_ai_sys") || PROMPT_PADRAO_CRUZ;
+      elTemp.value = localStorage.getItem("cruz_temp") || "0.3";
+      elTempValor.textContent = elTemp.value;
+      elMaxCtx.value = localStorage.getItem("cruz_max_ctx") || "20";
+
+      try {
+        const salvo = JSON.parse(localStorage.getItem(STORAGE_CONVERSAS) || "[]");
+        if (Array.isArray(salvo) && salvo.length > 0) conversas = salvo;
+      } catch {
+        conversas = [];
+      }
+
+      if (conversas.length === 0) {
+        criarNovaConversa();
+      } else {
+        const ativaSalva = localStorage.getItem(STORAGE_ATIVA);
+        conversaAtivaId = conversas.some((c) => c.id === ativaSalva) ? ativaSalva : conversas[0].id;
+        renderizarSidebar();
+        renderizarChatAtivo();
+      }
+    }
+
+    function renderizarSidebar() {
+      elListaConversas.innerHTML = "";
+      const termo = elBusca.value.trim().toLowerCase();
+      const ordenadas = [...conversas]
+        .filter((c) => {
+          if (!termo) return true;
+          if ((c.titulo || "").toLowerCase().includes(termo)) return true;
+          return (c.mensagens || []).some((m) => extrairTextoDeParts(m?.parts).toLowerCase().includes(termo));
+        })
+        .sort((a, b) => (b.atualizadoEm || 0) - (a.atualizadoEm || 0));
+
+      ordenadas.forEach((conv) => {
+        const item = document.createElement("div");
+        item.className = "item-conversa" + (conv.id === conversaAtivaId ? " ativa" : "");
+
+        const spanTitulo = document.createElement("span");
+        spanTitulo.className = "titulo-conversa";
+        spanTitulo.textContent = conv.titulo || "Sem título";
+        spanTitulo.title = conv.titulo || "Sem título";
+
+        const acoes = document.createElement("div");
+        acoes.className = "acoes-conversa";
+
+        const btnRen = document.createElement("button");
+        btnRen.className = "btn-icone";
+        btnRen.textContent = "✎";
+        btnRen.title = "Renomear conversa";
+        btnRen.onclick = (e) => {
+          e.stopPropagation();
+          const novo = prompt("Novo nome para a conversa:", conv.titulo);
+          if (novo && novo.trim()) {
+            conv.titulo = novo.trim().slice(0, 60);
+            salvarEstado();
+            renderizarSidebar();
+          }
+        };
+
+        const btnDel = document.createElement("button");
+        btnDel.className = "btn-icone del";
+        btnDel.textContent = "×";
+        btnDel.title = "Excluir conversa";
+        btnDel.onclick = (e) => {
+          e.stopPropagation();
+          if (!confirm(`Excluir "${conv.titulo}"?`)) return;
+          pararLeitura();
+          conversas = conversas.filter((c) => c.id !== conv.id);
+          if (conversas.length === 0) {
+            criarNovaConversa();
+          } else {
+            if (conversaAtivaId === conv.id) conversaAtivaId = conversas[0].id;
+            salvarEstado();
+            renderizarSidebar();
+            renderizarChatAtivo();
+          }
+        };
+
+        item.onclick = () => {
+          if (conv.id === conversaAtivaId) return;
+          pararLeitura();
+          conversaAtivaId = conv.id;
+          salvarEstado();
+          renderizarSidebar();
+          renderizarChatAtivo();
+        };
+
+        acoes.appendChild(btnRen);
+        acoes.appendChild(btnDel);
+        item.appendChild(spanTitulo);
+        item.appendChild(acoes);
+        elListaConversas.appendChild(item);
+      });
+    }
+
+    function adicionarTextoFormatado(container, texto) {
+      const p = document.createElement("p");
+      p.className = "texto-comum";
+      const regex = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+      let last = 0;
+      let match;
+      while ((match = regex.exec(texto)) !== null) {
+        if (match.index > last) p.appendChild(document.createTextNode(texto.slice(last, match.index)));
+        const token = match[0];
+        if (token.startsWith("`")) {
+          const code = document.createElement("code");
+          code.className = "inline-code";
+          code.textContent = token.slice(1, -1);
+          p.appendChild(code);
+        } else {
+          const strong = document.createElement("strong");
+          strong.textContent = token.slice(2, -2);
+          p.appendChild(strong);
+        }
+        last = regex.lastIndex;
+      }
+      if (last < texto.length) p.appendChild(document.createTextNode(texto.slice(last)));
+      container.appendChild(p);
+    }
+
+    function criarBlocoCodigo(codigo, linguagem) {
+      const lang = (linguagem || "").toLowerCase();
+      const ehHtml = lang === "html" || lang === "htm" || (!lang && /^\s*<!doctype html|<html/i.test(codigo));
+      const ext = EXTENSOES_CODIGO[lang] || (ehHtml ? "html" : "txt");
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "code-wrapper";
+      const header = document.createElement("div");
+      header.className = "code-header";
+
+      const label = document.createElement("span");
+      label.textContent = linguagem || "codigo";
+
+      const acoes = document.createElement("div");
+      acoes.className = "code-acoes";
+
+      if (ehHtml) {
+        const btnPreview = document.createElement("button");
+        btnPreview.className = "code-btn preview";
+        btnPreview.textContent = "▶ Preview";
+        btnPreview.title = "Executar este HTML em sandbox";
+        btnPreview.onclick = () => abrirPreviewHtml(codigo);
+        acoes.appendChild(btnPreview);
+      }
+
+      const btnBaixar = document.createElement("button");
+      btnBaixar.className = "code-btn";
+      btnBaixar.textContent = `⬇ .${ext}`;
+      btnBaixar.title = "Baixar trecho como arquivo";
+      btnBaixar.onclick = () => {
+        const mime = ext === "html" ? "text/html" : "text/plain";
+        baixarArquivo(`cruz-codigo.${ext}`, codigo, mime);
+      };
+      acoes.appendChild(btnBaixar);
+
+      const btnCopiar = document.createElement("button");
+      btnCopiar.className = "code-btn";
+      btnCopiar.textContent = "Copiar";
+      btnCopiar.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(codigo);
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = codigo;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        btnCopiar.textContent = "Copiado!";
+        btnCopiar.classList.add("copiado");
+        setTimeout(() => {
+          btnCopiar.textContent = "Copiar";
+          btnCopiar.classList.remove("copiado");
+        }, 1600);
+      };
+      acoes.appendChild(btnCopiar);
+
+      header.appendChild(label);
+      header.appendChild(acoes);
+      const pre = document.createElement("pre");
+      const codeEl = document.createElement("code");
+      codeEl.textContent = codigo;
+      pre.appendChild(codeEl);
+      wrapper.appendChild(header);
+      wrapper.appendChild(pre);
+      return wrapper;
+    }
+
+    function preencherBolhaModelo(div, texto) {
+      div.innerHTML = "";
+      const regex = /```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g;
+      let ultimoIndice = 0;
+      let match;
+      while ((match = regex.exec(texto)) !== null) {
+        if (match.index > ultimoIndice) {
+          const trecho = texto.slice(ultimoIndice, match.index).trim();
+          if (trecho) adicionarTextoFormatado(div, trecho);
+        }
+        div.appendChild(criarBlocoCodigo(match[2].replace(/\n$/, ""), match[1].trim()));
+        ultimoIndice = regex.lastIndex;
+      }
+      const restante = texto.slice(ultimoIndice).trim();
+      if (restante) adicionarTextoFormatado(div, restante);
+    }
+
+    function abrirEdicaoInline(bolhaDiv, acoesDiv, indiceMsg) {
+      const ativa = obterConversaAtiva();
+      if (!ativa || abortControllerAtual) return;
+      const msgAtual = ativa.mensagens[indiceMsg];
+      const textoAtual = extrairTextoDeParts(msgAtual?.parts);
+      const imagensMantidas = (msgAtual?.parts || []).filter((p) => p.inline_data);
+
+      acoesDiv.style.display = "none";
+      bolhaDiv.innerHTML = "";
+      const box = document.createElement("div");
+      box.className = "edit-box";
+
+      const ta = document.createElement("textarea");
+      ta.className = "edit-textarea";
+      ta.value = textoAtual;
+
+      const btnRow = document.createElement("div");
+      btnRow.className = "edit-acoes";
+
+      const btnCancelar = document.createElement("button");
+      btnCancelar.className = "sec";
+      btnCancelar.textContent = "Cancelar";
+      btnCancelar.onclick = () => renderizarChatAtivo();
+
+      const btnSalvar = document.createElement("button");
+      btnSalvar.textContent = "Salvar e reenviar";
+      btnSalvar.onclick = async () => {
+        const novoTexto = ta.value.trim();
+        if (!novoTexto && !imagensMantidas.length) return;
+        pararLeitura();
+        ativa.mensagens = ativa.mensagens.slice(0, indiceMsg);
+        const novasParts = [...imagensMantidas];
+        if (novoTexto) novasParts.push({ text: novoTexto });
+        ativa.mensagens.push({ role: "user", parts: novasParts });
+        ativa.atualizadoEm = Date.now();
+        salvarEstado();
+        renderizarChatAtivo();
+        await gerarRespostaStreaming(ativa);
+      };
+
+      btnRow.appendChild(btnCancelar);
+      btnRow.appendChild(btnSalvar);
+      box.appendChild(ta);
+      box.appendChild(btnRow);
+      bolhaDiv.appendChild(box);
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+
+    function renderizarBolha(texto, classe, opcoes = {}) {
+      const { indice = null, ehUltima = false, imagens = [] } = opcoes;
+      const hint = elChat.querySelector(".vazio-hint");
+      if (hint) hint.remove();
+
+      const grupo = document.createElement("div");
+      grupo.className = `msg-grupo ${classe}`;
+
+      const div = document.createElement("div");
+      div.className = "msg";
+
+      if (imagens.length > 0) {
+        const galeria = document.createElement("div");
+        galeria.className = "msg-img-lista";
+        imagens.forEach((img) => {
+          const el = document.createElement("img");
+          el.className = "msg-img-thumb";
+          el.src = `data:${img.mime_type};base64,${img.data}`;
+          galeria.appendChild(el);
+        });
+        div.appendChild(galeria);
+      }
+
+      if (classe !== "model") {
+        if (texto) div.appendChild(document.createTextNode(texto));
+      } else {
+        preencherBolhaModelo(div, texto);
+      }
+      grupo.appendChild(div);
+
+      if (indice !== null && (classe === "user" || classe === "model")) {
+        const acoes = document.createElement("div");
+        acoes.className = "msg-acoes";
+
+        if (classe === "user") {
+          const btnEditar = document.createElement("button");
+          btnEditar.className = "btn-acao-msg";
+          btnEditar.textContent = "✎ Editar";
+          btnEditar.onclick = () => abrirEdicaoInline(div, acoes, indice);
+          acoes.appendChild(btnEditar);
+        }
+
+        if (classe === "model") {
+          const btnOuvir = document.createElement("button");
+          btnOuvir.className = "btn-acao-msg";
+          btnOuvir.textContent = "🔊 Ouvir";
+          btnOuvir.onclick = () => alternarLeitura(texto, btnOuvir);
+          acoes.appendChild(btnOuvir);
+
+          if (ehUltima) {
+            const btnRegen = document.createElement("button");
+            btnRegen.className = "btn-acao-msg";
+            btnRegen.textContent = "↻ Regenerar";
+            btnRegen.onclick = () => regenerarUltimaResposta();
+            acoes.appendChild(btnRegen);
+          }
+        }
+
+        grupo.appendChild(acoes);
+      }
+
+      elChat.appendChild(grupo);
+      elChat.scrollTop = elChat.scrollHeight;
+      return div;
+    }
+
+    function renderizarChatAtivo() {
+      elChat.innerHTML = "";
+      const ativa = obterConversaAtiva();
+      if (!ativa || ativa.mensagens.length === 0) {
+        const hint = document.createElement("div");
+        hint.className = "vazio-hint";
+        const st = document.createElement("strong");
+        st.textContent = "CRUZ";
+        hint.appendChild(st);
+        hint.appendChild(document.createElement("br"));
+        hint.appendChild(document.createTextNode("Pronto para programar. Use ★ Prompts, clique em 🎤 para falar, dê Ctrl+V em um print ou arraste arquivos aqui."));
+        elChat.appendChild(hint);
+        return;
+      }
+      const total = ativa.mensagens.length;
+      ativa.mensagens.forEach((m, idx) => {
+        const imgs = (m?.parts || []).filter((p) => p.inline_data).map((p) => p.inline_data);
+        renderizarBolha(
+          extrairTextoDeParts(m?.parts),
+          m?.role === "user" ? "user" : "model",
+          { indice: idx, ehUltima: idx === total - 1, imagens: imgs }
+        );
+      });
+    }
+
+    async function regenerarUltimaResposta() {
+      const ativa = obterConversaAtiva();
+      if (!ativa || abortControllerAtual) return;
+      if (ativa.mensagens.length === 0) return;
+      pararLeitura();
+      if (ativa.mensagens[ativa.mensagens.length - 1].role === "model") {
+        ativa.mensagens.pop();
+        salvarEstado();
+      }
+      if (ativa.mensagens.length === 0) return;
+      renderizarChatAtivo();
+      await gerarRespostaStreaming(ativa);
+    }
+
+    function baixarArquivo(nome, conteudo, mime) {
+      const blob = new Blob([conteudo], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nome;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function slugNome(texto) {
+      return (texto || "conversa").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "conversa";
+    }
+
+    // Eventos de interface
+    elBusca.addEventListener("input", renderizarSidebar);
+    document.getElementById("btnNovaConversa").onclick = () => criarNovaConversa();
+    document.getElementById("btnToggleSidebar").onclick = () => elSidebar.classList.toggle("oculta");
+    document.getElementById("btnToggleAvancado").onclick = () => elConfigAv.classList.toggle("aberta");
+    elTemp.oninput = () => { elTempValor.textContent = elTemp.value; };
+    document.getElementById("btnResetPrompt").onclick = () => {
+      elSys.value = PROMPT_PADRAO_CRUZ;
+      localStorage.setItem("cruz_sys_prompt", PROMPT_PADRAO_CRUZ);
+    };
+
+    document.getElementById("salvarCfg").onclick = () => {
+      const modeloLimpo = normalizarModelo(elModelo.value);
+      elModelo.value = modeloLimpo;
+      localStorage.setItem("dev_ai_key", elKey.value.trim());
+      localStorage.setItem("dev_ai_modelo", modeloLimpo);
+      localStorage.setItem("cruz_sys_prompt", elSys.value.trim());
+      localStorage.setItem("cruz_temp", elTemp.value);
+      localStorage.setItem("cruz_max_ctx", elMaxCtx.value);
+      renderizarBolha("Configurações do CRUZ salvas localmente.", "model");
+    };
+
+    document.getElementById("btnTestarApi").onclick = async () => {
+      const key = elKey.value.trim();
+      const modeloInicial = normalizarModelo(elModelo.value);
+      if (!key || !modeloInicial) {
+        definirStatus("err", "Falta API Key ou modelo");
+        renderizarBolha("Preencha a API Key e o ID do modelo antes de testar.", "erro");
+        return;
+      }
+
+      const fila = obterFilaModelos(modeloInicial);
+      definirStatus("load", "Testando conexão...");
+
+      let ultimoErro = "";
+      for (let i = 0; i < fila.length; i++) {
+        const modelo = fila[i];
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(key)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: "Responda apenas: OK" }] }],
+              generationConfig: { maxOutputTokens: 10 }
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            const msg = data?.error?.message || `HTTP ${res.status}`;
+            if (ehErroDeCapacidadeOuDemanda(res.status, msg) && i < fila.length - 1) {
+              ultimoErro = msg;
+              definirStatus("load", `${modelo} ocupado, tentando reserva...`);
+              continue;
+            }
+            throw new Error(msg);
+          }
+
+          elModelo.value = modelo;
+          localStorage.setItem("dev_ai_modelo", modelo);
+          definirStatus("ok", `Conectado (${modelo})`);
+          if (i > 0) {
+            renderizarBolha(`"${modeloInicial}" estava com alta demanda. Fallback automático ativado com sucesso para **${modelo}**!`, "model");
+          } else {
+            renderizarBolha(`Conexão OK com o modelo ${modelo}.`, "model");
+          }
+          return;
+        } catch (err) {
+          ultimoErro = err.message;
+          if (i === fila.length - 1) break;
+        }
+      }
+
+      definirStatus("err", ultimoErro);
+      renderizarBolha(`Falha ao testar API (todos os modelos da fila falharam): ${ultimoErro}`, "erro");
+    };
+
+    // Exportar / Importar conversas
+    document.getElementById("btnExportarJson").onclick = () => {
+      const ativa = obterConversaAtiva();
+      if (!ativa || !ativa.mensagens.length) return renderizarBolha("Nada para exportar nesta conversa.", "erro");
+      const data = new Date().toISOString().slice(0, 10);
+      baixarArquivo(`cruz-${slugNome(ativa.titulo)}-${data}.json`, JSON.stringify(ativa.mensagens, null, 2), "application/json");
+    };
+    document.getElementById("btnExportarMd").onclick = () => {
+      const ativa = obterConversaAtiva();
+      if (!ativa || !ativa.mensagens.length) return renderizarBolha("Nada para exportar nesta conversa.", "erro");
+      const data = new Date().toISOString().slice(0, 10);
+      const linhas = [`# CRUZ — ${ativa.titulo} (${data})\n`];
+      ativa.mensagens.forEach((m) => {
+        linhas.push(`${m.role === "user" ? "## Você" : "## CRUZ"}\n\n${extrairTextoDeParts(m?.parts)}\n\n---\n`);
+      });
+      baixarArquivo(`cruz-${slugNome(ativa.titulo)}-${data}.md`, linhas.join("\n"), "text/markdown");
+    };
+    document.getElementById("btnImportarJson").onclick = () => elInputImportar.click();
+    elInputImportar.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const dados = JSON.parse(await file.text());
+        if (!Array.isArray(dados)) throw new Error("O JSON precisa ser uma lista de mensagens.");
+        criarNovaConversa(file.name.replace(/\.json$/i, "").slice(0, 50) || "Importada", dados);
+      } catch (err) {
+        renderizarBolha(`Erro ao importar JSON: ${err.message}`, "erro");
+      } finally {
+        elInputImportar.value = "";
+      }
+    };
+
+    // --- Anexos (texto/código + imagens + Ctrl+V) ---
+    function renderizarAnexos() {
+      elAnexosBar.innerHTML = "";
+      if (!anexosPendentes.length && !imagensPendentes.length) {
+        elAnexosBar.classList.remove("visivel");
+        return;
+      }
+      elAnexosBar.classList.add("visivel");
+
+      imagensPendentes.forEach((img, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "chip-img";
+        const thumb = document.createElement("img");
+        thumb.src = `data:${img.mimeType};base64,${img.data}`;
+        const label = document.createElement("span");
+        label.textContent = img.nome || "imagem";
+        const btn = document.createElement("button");
+        btn.textContent = "×";
+        btn.onclick = () => { imagensPendentes.splice(idx, 1); renderizarAnexos(); };
+        chip.appendChild(thumb);
+        chip.appendChild(label);
+        chip.appendChild(btn);
+        elAnexosBar.appendChild(chip);
+      });
+
+      anexosPendentes.forEach((arq, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "chip-anexo";
+        chip.textContent = `${arq.nome} (${arq.conteudo.length} chars) `;
+        const btn = document.createElement("button");
+        btn.textContent = "×";
+        btn.onclick = () => { anexosPendentes.splice(idx, 1); renderizarAnexos(); };
+        chip.appendChild(btn);
+        elAnexosBar.appendChild(chip);
+      });
+    }
+
+    function lerImagemComoBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || "");
+          const base64 = result.split(",")[1];
+          if (!base64) reject(new Error("Falha ao converter imagem."));
+          else resolve(base64);
+        };
+        reader.onerror = () => reject(new Error("Erro ao ler arquivo de imagem."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function adicionarArquivos(files) {
+      for (const file of files) {
+        try {
+          if (file.type && file.type.startsWith("image/")) {
+            const data = await lerImagemComoBase64(file);
+            imagensPendentes.push({
+              nome: file.name || "print.png",
+              mimeType: file.type,
+              data
+            });
+          } else {
+            const conteudo = await file.text();
+            const partes = file.name.split(".");
+            anexosPendentes.push({
+              nome: file.name,
+              extensao: partes.length > 1 ? partes.pop().toLowerCase() : "txt",
+              conteudo
+            });
+          }
+        } catch (err) {
+          renderizarBolha(`Erro ao ler ${file.name || "arquivo"}: ${err.message}`, "erro");
+        }
+      }
+      renderizarAnexos();
+    }
+
+    document.getElementById("btnAnexar").onclick = () => elInputArquivo.click();
+    elInputArquivo.onchange = async (e) => {
+      await adicionarArquivos(Array.from(e.target.files || []));
+      elInputArquivo.value = "";
+    };
+
+    // Colar print com Ctrl+V direto no campo de entrada
+    elEntrada.addEventListener("paste", async (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imgFiles = items
+        .filter((it) => it.kind === "file" && it.type.startsWith("image/"))
+        .map((it) => it.getAsFile())
+        .filter(Boolean);
+      if (imgFiles.length > 0) {
+        await adicionarArquivos(imgFiles);
+      }
+    });
+
+    window.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drag-over"); });
+    window.addEventListener("dragleave", (e) => { if (e.relatedTarget === null) document.body.classList.remove("drag-over"); });
+    window.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      document.body.classList.remove("drag-over");
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (files.length) await adicionarArquivos(files);
+    });
+
+    // Modos
+    botoesModo.forEach((btn) => {
+      btn.onclick = () => {
+        botoesModo.forEach((b) => b.classList.remove("ativo"));
+        btn.classList.add("ativo");
+        modoAtual = btn.dataset.modo;
+        elEntrada.placeholder = MODOS[modoAtual].placeholder;
+        elEntrada.focus();
+      };
+    });
+
+    // Parar streaming
+    elParar.onclick = () => {
+      if (abortControllerAtual) abortControllerAtual.abort();
+    };
+
+    // --- Reconhecimento de Voz (Web Speech API - pt-BR) ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let reconhecimento = null;
+    let ouvindoVoz = false;
+    let textoBaseAntesDaVoz = "";
+
+    function alternarMicrofone() {
+      if (!reconhecimento) {
+        renderizarBolha(
+          "Seu navegador não suporta Web Speech API (reconhecimento de voz). No desktop, use Chrome ou Edge — ou ative o ditado nativo do Windows com Win+H.",
+          "erro"
+        );
+        return;
+      }
+      if (ouvindoVoz) {
+        reconhecimento.stop();
+      } else {
+        textoBaseAntesDaVoz = elEntrada.value.trim();
+        try {
+          reconhecimento.start();
+        } catch { /* ignora */ }
+      }
+    }
+
+    if (SpeechRecognition) {
+      reconhecimento = new SpeechRecognition();
+      reconhecimento.lang = "pt-BR";
+      reconhecimento.continuous = true;
+      reconhecimento.interimResults = true;
+
+      reconhecimento.onstart = () => {
+        ouvindoVoz = true;
+        elBtnMic.classList.add("ouvindo");
+        elBtnMic.title = "Ouvindo... clique para parar (Ctrl+M)";
+        definirStatus("load", "Ouvindo microfone...");
+      };
+      reconhecimento.onend = () => {
+        ouvindoVoz = false;
+        elBtnMic.classList.remove("ouvindo");
+        elBtnMic.title = "Comando de voz (Ctrl+M ou Alt+M)";
+        if (!abortControllerAtual) definirStatus("ok", "Pronto");
+      };
+      reconhecimento.onerror = (event) => {
+        ouvindoVoz = false;
+        elBtnMic.classList.remove("ouvindo");
+        if (event.error === "not-allowed") {
+          renderizarBolha("Permissão de microfone negada. Libere o microfone nas configurações do navegador.", "erro");
+        } else if (event.error !== "no-speech" && event.error !== "aborted") {
+          renderizarBolha(`Erro no microfone: ${event.error}`, "erro");
+        }
+      };
+      reconhecimento.onresult = (event) => {
+        let textoFinal = "";
+        let textoParcial = "";
+        for (let i = 0; i < event.results.length; i++) {
+          const trecho = event.results[i][0].transcript;
+          if (event.results[i].isFinal) textoFinal += trecho + " ";
+          else textoParcial += trecho;
+        }
+        const combinado = (textoBaseAntesDaVoz ? textoBaseAntesDaVoz + " " : "") + (textoFinal + textoParcial).trim();
+        elEntrada.value = combinado;
+        const lower = combinado.toLowerCase();
+        if (lower.endsWith(" enviar comando") || lower.endsWith(" cruz enviar")) {
+          elEntrada.value = combinado.replace(/\s*(enviar comando|cruz enviar)$/i, "").trim();
+          reconhecimento.stop();
+          enviarMensagem();
+        } else if (lower.endsWith(" limpar campo")) {
+          elEntrada.value = "";
+          textoBaseAntesDaVoz = "";
+        }
+      };
+    } else {
+      elBtnMic.style.opacity = "0.45";
+      elBtnMic.title = "Reconhecimento de voz não suportado neste navegador (use Chrome/Edge ou Win+H)";
+    }
+
+    elBtnMic.onclick = alternarMicrofone;
+
+    // Atalhos globais de teclado
+    window.addEventListener("keydown", (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const tecla = e.key.toLowerCase();
+
+      if (mod && tecla === "k") {
+        e.preventDefault();
+        elSidebar.classList.remove("oculta");
+        elBusca.focus();
+        elBusca.select();
+      } else if ((mod && tecla === "p") || (e.altKey && tecla === "p")) {
+        e.preventDefault();
+        abrirModalPrompts();
+      } else if ((mod && tecla === "m") || (e.altKey && tecla === "m")) {
+        e.preventDefault();
+        alternarMicrofone();
+      } else if ((mod && tecla === "n") || (e.altKey && tecla === "n")) {
+        e.preventDefault();
+        criarNovaConversa();
+      } else if (mod && tecla === "b") {
+        e.preventDefault();
+        elSidebar.classList.toggle("oculta");
+      } else if (mod && tecla === "j") {
+        e.preventDefault();
+        alternarTema();
+      } else if (mod && e.key === "/") {
+        e.preventDefault();
+        elEntrada.focus();
+      } else if (e.key === "Escape") {
+        if (elModalPreview.classList.contains("aberto")) {
+          fecharPreviewHtml();
+        } else if (botaoFalandoAtual) {
+          pararLeitura();
+        } else if (elModalPrompts.classList.contains("aberto")) {
+          fecharModalPrompts();
+        } else if (ouvindoVoz && reconhecimento) {
+          reconhecimento.stop();
+        } else if (abortControllerAtual) {
+          abortControllerAtual.abort();
+        } else if (elConfigAv.classList.contains("aberta")) {
+          elConfigAv.classList.remove("aberta");
+        }
+      }
+    });
+
+    // Motor de streaming com fallback automático de modelo
+    async function gerarRespostaStreaming(ativa) {
+      const key = elKey.value.trim();
+      const modeloInicial = normalizarModelo(elModelo.value);
+      elModelo.value = modeloInicial;
+      if (!key || !modeloInicial) {
+        definirStatus("err", "Falta API Key ou modelo");
+        renderizarBolha("Preencha a API Key e o ID do modelo no topo antes de enviar.", "erro");
+        return;
+      }
+
+      elEnviar.disabled = true;
+      elParar.style.display = "inline-block";
+      definirStatus("load", "Gerando resposta...");
+
+      const limiteCtx = Math.max(2, parseInt(elMaxCtx.value, 10) || 20);
+      const contextoEnvio = ativa.mensagens.slice(-limiteCtx);
+      const bolhaResposta = renderizarBolha("...", "model");
+      let textoAcumulado = "";
+      abortControllerAtual = new AbortController();
+
+      const fila = obterFilaModelos(modeloInicial);
+      let ultimoErro = null;
+      let sucesso = false;
+
+      try {
+        for (let i = 0; i < fila.length; i++) {
+          const modelo = fila[i];
+          textoAcumulado = "";
+
+          try {
+            if (i > 0) {
+              definirStatus("load", `Tentando reserva: ${modelo}...`);
+              bolhaResposta.textContent = `[${fila[i - 1]} com alta demanda — alternando para ${modelo}...]`;
+            }
+
+            const urlStream = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`;
+            const body = {
+              system_instruction: { parts: [{ text: elSys.value.trim() || PROMPT_PADRAO_CRUZ }] },
+              contents: contextoEnvio,
+              generationConfig: { temperature: parseFloat(elTemp.value) || 0.3 }
+            };
+
+            const res = await fetch(urlStream, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+              signal: abortControllerAtual.signal
+            });
+
+            if (!res.ok) {
+              const errData = await res.json().catch(() => ({}));
+              const msg = errData?.error?.message || `Erro HTTP ${res.status}`;
+              if (ehErroDeCapacidadeOuDemanda(res.status, msg) && i < fila.length - 1) {
+                ultimoErro = new Error(msg);
+                continue;
+              }
+              throw new Error(msg);
+            }
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder("utf-8");
+            let buffer = "";
+
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const linhas = buffer.split("\n");
+              buffer = linhas.pop();
+
+              for (const linha of linhas) {
+                if (!linha.startsWith("data:")) continue;
+                const jsonStr = linha.slice(5).trim();
+                if (!jsonStr || jsonStr === "[DONE]") continue;
+                try {
+                  const chunk = JSON.parse(jsonStr);
+                  const parte = chunk?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                  if (parte) {
+                    textoAcumulado += parte;
+                    bolhaResposta.textContent = textoAcumulado;
+                    elChat.scrollTop = elChat.scrollHeight;
+                  }
+                } catch { /* ignora fragmento incompleto */ }
+              }
+            }
+
+            if (!textoAcumulado) textoAcumulado = "Nenhuma resposta retornada.";
+            ativa.mensagens.push({ role: "model", parts: [{ text: textoAcumulado }] });
+            ativa.atualizadoEm = Date.now();
+            salvarEstado();
+            renderizarSidebar();
+            renderizarChatAtivo();
+
+            if (i > 0) {
+              definirStatus("ok", `Conectado via fallback (${modelo})`);
+            } else {
+              definirStatus("ok", `Conectado (${modelo})`);
+            }
+            sucesso = true;
+            break;
+          } catch (err) {
+            if (err.name === "AbortError") throw err;
+            ultimoErro = err;
+            if (i === fila.length - 1 || !ehErroDeCapacidadeOuDemanda(0, err.message)) {
+              throw err;
+            }
+          }
+        }
+
+        if (!sucesso && ultimoErro) throw ultimoErro;
+      } catch (err) {
+        if (err.name === "AbortError") {
+          if (textoAcumulado) {
+            ativa.mensagens.push({ role: "model", parts: [{ text: textoAcumulado }] });
+            salvarEstado();
+            renderizarChatAtivo();
+          } else {
+            bolhaResposta.closest(".msg-grupo")?.remove();
+          }
+          definirStatus("ok", "Interrompido pelo usuário");
+        } else {
+          bolhaResposta.closest(".msg-grupo")?.remove();
+          definirStatus("err", err.message);
+          renderizarBolha(`Falha na requisição: ${err.message}`, "erro");
+        }
+      } finally {
+        abortControllerAtual = null;
+        elEnviar.disabled = false;
+        elParar.style.display = "none";
+        elEntrada.focus();
+      }
+    }
+
+    async function enviarMensagem() {
+      const textoCru = elEntrada.value.trim();
+      const key = elKey.value.trim();
+      const modelo = normalizarModelo(elModelo.value);
+      elModelo.value = modelo;
+      if (!textoCru && !anexosPendentes.length && !imagensPendentes.length) return;
+      if (!key || !modelo) {
+        definirStatus("err", "Falta API Key ou modelo");
+        renderizarBolha("Preencha a API Key e o ID do modelo no topo antes de enviar.", "erro");
+        return;
+      }
+
+      pararLeitura();
+      const ativa = obterConversaAtiva() || criarNovaConversa();
+      const blocoAnexos = anexosPendentes
+        .map((a) => `Arquivo anexado: ${a.nome}\n\`\`\`${a.extensao}\n${a.conteudo}\n\`\`\``)
+        .join("\n\n");
+      const textoEnviado = [MODOS[modoAtual].prefixo + textoCru, blocoAnexos].filter((s) => s.trim()).join("\n\n");
+
+      const parts = [];
+      imagensPendentes.forEach((img) => {
+        parts.push({ inline_data: { mime_type: img.mimeType, data: img.data } });
+      });
+      if (textoEnviado) parts.push({ text: textoEnviado });
+
+      if (ativa.mensagens.length === 0 && ativa.titulo === "Nova conversa") {
+        ativa.titulo = (textoCru || anexosPendentes[0]?.nome || imagensPendentes[0]?.nome || "Nova conversa")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 36);
+      }
+
+      ativa.mensagens.push({ role: "user", parts });
+      ativa.atualizadoEm = Date.now();
+      salvarEstado();
+      renderizarSidebar();
+      renderizarChatAtivo();
+
+      elEntrada.value = "";
+      anexosPendentes = [];
+      imagensPendentes = [];
+      renderizarAnexos();
+
+      await gerarRespostaStreaming(ativa);
+    }
+
+    elEnviar.onclick = enviarMensagem;
+    elEntrada.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        enviarMensagem();
+      }
+    });
+
+    inicializarDados();
+  </script>
+</body>
+</html>
